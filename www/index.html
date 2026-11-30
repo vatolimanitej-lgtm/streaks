@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Streaks</title>
+<style>
+:root{--bg:#0e2a2b;--panel:#143738;--line:#24585a;--ink:#eaf6ef;--dim:#8fb3ad;--done:#9fe3c3;--hot:#ff7a59}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;min-height:100vh;padding:max(20px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom))}
+h1{font-size:28px;font-weight:800;letter-spacing:-.5px}
+.date{color:var(--dim);margin:2px 0 18px}
+form{display:flex;gap:8px;margin-bottom:18px}
+input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--ink);font:inherit}
+button{font:inherit;border:0;cursor:pointer;color:inherit}
+.add{background:var(--done);color:#0e2a2b;font-weight:700;border-radius:10px;padding:0 16px}
+.habit{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.top{display:flex;align-items:center;gap:12px}
+.num{font-size:44px;font-weight:800;line-height:1;color:var(--hot);min-width:56px}
+.num.zero{color:var(--dim)}
+.name{flex:1;font-weight:700;font-size:18px;overflow-wrap:anywhere}
+.sub{color:var(--dim);font-size:13px;font-weight:400}
+.check{width:52px;height:52px;border-radius:50%;border:2px solid var(--done);background:none;font-size:24px;color:var(--done)}
+.check.on{background:var(--done);color:#0e2a2b}
+.days{display:flex;gap:4px;margin-top:12px}
+.d{flex:1;height:22px;border-radius:5px;background:#0e2a2b;border:1px solid var(--line)}
+.d.on{background:var(--done);border-color:var(--done)}
+.del{background:none;color:var(--dim);font-size:13px;margin-top:10px;padding:0}
+.empty{color:var(--dim);text-align:center;margin-top:40px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--done);outline-offset:2px}
+</style>
+</head>
+<body>
+<h1>Streaks</h1>
+<p class="date" id="date"></p>
+<form id="f"><input id="n" placeholder="New habit, e.g. Read 20 pages" maxlength="40" autocomplete="off"><button class="add">Add</button></form>
+<div id="list"></div>
+<script>
+const KEY='streaks.v1';
+let habits=[];
+try{habits=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(habits))}catch(e){}};
+const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const ago=n=>{const d=new Date();d.setHours(12);d.setDate(d.getDate()-n);return fmt(d)};
+function current(set){let i=set.has(ago(0))?0:1,c=0;while(set.has(ago(i))){c++;i++}return c}
+function best(dates){const s=[...new Set(dates)].sort();let b=0,c=0,p=null;for(const x of s){const t=new Date(x+'T12:00:00');c=p&&Math.round((t-p)/864e5)===1?c+1:1;b=Math.max(b,c);p=t}return b}
+function render(){
+  document.getElementById('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  const L=document.getElementById('list');L.innerHTML='';
+  if(!habits.length){L.innerHTML='<p class="empty">Add a habit to start your first streak.</p>';return}
+  habits.forEach((h,i)=>{
+    const set=new Set(h.dates),c=current(set),today=set.has(ago(0));
+    const el=document.createElement('div');el.className='habit';
+    let days='';for(let k=13;k>=0;k--)days+='<div class="d'+(set.has(ago(k))?' on':'')+'"></div>';
+    el.innerHTML='<div class="top"><div class="num'+(c?'':' zero')+'">'+c+'</div><div class="name"></div><button class="check'+(today?' on':'')+'" aria-label="Mark done today">✓</button></div><div class="days">'+days+'</div><button class="del">Delete</button>';
+    const nm=el.querySelector('.name');nm.textContent=h.name;
+    const sub=document.createElement('div');sub.className='sub';sub.textContent=(c===1?'day':'days')+' in a row · best '+best(h.dates);nm.appendChild(sub);
+    el.querySelector('.check').onclick=()=>{const t=ago(0);h.dates=today?h.dates.filter(x=>x!==t):[...h.dates,t];save();render()};
+    el.querySelector('.del').onclick=()=>{if(confirm('Delete "'+h.name+'" and its history?')){habits.splice(i,1);save();render()}};
+    L.appendChild(el);
+  });
+}
+document.getElementById('f').onsubmit=e=>{e.preventDefault();const v=document.getElementById('n').value.trim();if(!v)return;habits.push({name:v,dates:[]});document.getElementById('n').value='';save();render()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+render();
+</script>
+</body>
+</html>
