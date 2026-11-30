@@ -4,37 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Streaks</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Open+Sans:wght@400;600&display=swap">
 <style>
-:root{--bg:#0e2a2b;--panel:#143738;--line:#24585a;--ink:#eaf6ef;--dim:#8fb3ad;--done:#9fe3c3;--hot:#ff7a59}
-*{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;min-height:100vh;padding:max(20px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom))}
-h1{font-size:28px;font-weight:800;letter-spacing:-.5px}
-.date{color:var(--dim);margin:2px 0 18px}
-form{display:flex;gap:8px;margin-bottom:18px}
-input{flex:1;min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--ink);font:inherit}
-button{font:inherit;border:0;cursor:pointer;color:inherit}
-.add{background:var(--done);color:#0e2a2b;font-weight:700;border-radius:10px;padding:0 16px}
-.habit{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
-.top{display:flex;align-items:center;gap:12px}
-.num{font-size:44px;font-weight:800;line-height:1;color:var(--hot);min-width:56px}
-.num.zero{color:var(--dim)}
-.name{flex:1;font-weight:700;font-size:18px;overflow-wrap:anywhere}
-.sub{color:var(--dim);font-size:13px;font-weight:400}
-.check{width:52px;height:52px;border-radius:50%;border:2px solid var(--done);background:none;font-size:24px;color:var(--done)}
-.check.on{background:var(--done);color:#0e2a2b}
-.days{display:flex;gap:4px;margin-top:12px}
-.d{flex:1;height:22px;border-radius:5px;background:#0e2a2b;border:1px solid var(--line)}
-.d.on{background:var(--done);border-color:var(--done)}
-.del{background:none;color:var(--dim);font-size:13px;margin-top:10px;padding:0}
-.empty{color:var(--dim);text-align:center;margin-top:40px}
-button:focus-visible,input:focus-visible{outline:2px solid var(--done);outline-offset:2px}
+:root{--cream:#FFFED8;--pill:#F1EE98;--olive:#E0DD79;--orange:#D36803}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;background:#fff}
+body{font-family:"Open Sans",system-ui,sans-serif;color:var(--orange)}
+.app{max-width:430px;min-height:100vh;margin:0 auto;background:var(--cream);padding:max(28px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom))}
+@media(min-width:460px){.app{min-height:calc(100vh - 48px);margin:24px auto;border-radius:25px}}
+h1{font-family:Caveat,"Segoe Script",cursive;font-size:36px;font-weight:700;line-height:1.1;text-align:center;margin:8px 0 26px}
+form,.row{display:flex;align-items:center;height:50px;border-radius:25px;padding:0 7px 0 20px}
+form{background:var(--olive);margin-bottom:18px}
+input{flex:1;min-width:0;height:100%;background:none;border:0;font:inherit;font-size:17px;color:#7a3a00;outline:0}
+input::placeholder{color:#fff;opacity:1}
+.add{width:36px;height:36px;border-radius:50%;border:0;background:var(--cream);color:var(--orange);font-size:24px;font-weight:700;line-height:1;cursor:pointer}
+.row{width:100%;border:0;background:var(--pill);margin-bottom:10px;font:inherit;font-size:17px;color:var(--orange);text-align:left;cursor:pointer;user-select:none;-webkit-user-select:none}
+.name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{width:36px;height:36px;border-radius:50%;background:var(--olive);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600}
+.row[aria-pressed=true] .badge{background:var(--orange);color:#fff}
+.hint{text-align:center;font-size:13px;color:#a85200;margin-top:18px}
+.empty{text-align:center;color:#a85200;margin-top:30px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 </style>
 </head>
 <body>
-<h1>Streaks</h1>
-<p class="date" id="date"></p>
-<form id="f"><input id="n" placeholder="New habit, e.g. Read 20 pages" maxlength="40" autocomplete="off"><button class="add">Add</button></form>
+<main class="app">
+<h1 id="greet">Hello, Good Morning</h1>
+<form id="f"><input id="n" aria-label="New habit" placeholder="work on new habit" maxlength="40" autocomplete="off"><button class="add" aria-label="Add habit">+</button></form>
 <div id="list"></div>
+<p class="hint" id="hint">Tap a habit to check in today. Hold to delete.</p>
+</main>
 <script>
 const KEY='streaks.v1';
 let habits=[];
@@ -43,25 +42,44 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(habits))}catch(e){}}
 const fmt=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const ago=n=>{const d=new Date();d.setHours(12);d.setDate(d.getDate()-n);return fmt(d)};
 function current(set){let i=set.has(ago(0))?0:1,c=0;while(set.has(ago(i))){c++;i++}return c}
-function best(dates){const s=[...new Set(dates)].sort();let b=0,c=0,p=null;for(const x of s){const t=new Date(x+'T12:00:00');c=p&&Math.round((t-p)/864e5)===1?c+1:1;b=Math.max(b,c);p=t}return b}
+
+function greet(){
+  const h=new Date().getHours();
+  const w=h>=5&&h<12?'Morning':h>=12&&h<17?'Afternoon':h>=17&&h<21?'Evening':'Night';
+  document.getElementById('greet').textContent='Hello, Good '+w;
+}
+
 function render(){
-  document.getElementById('date').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+  greet();
   const L=document.getElementById('list');L.innerHTML='';
-  if(!habits.length){L.innerHTML='<p class="empty">Add a habit to start your first streak.</p>';return}
+  document.getElementById('hint').style.display=habits.length?'':'none';
+  if(!habits.length){L.innerHTML='<p class="empty">Add your first habit above.</p>';return}
   habits.forEach((h,i)=>{
-    const set=new Set(h.dates),c=current(set),today=set.has(ago(0));
-    const el=document.createElement('div');el.className='habit';
-    let days='';for(let k=13;k>=0;k--)days+='<div class="d'+(set.has(ago(k))?' on':'')+'"></div>';
-    el.innerHTML='<div class="top"><div class="num'+(c?'':' zero')+'">'+c+'</div><div class="name"></div><button class="check'+(today?' on':'')+'" aria-label="Mark done today">✓</button></div><div class="days">'+days+'</div><button class="del">Delete</button>';
-    const nm=el.querySelector('.name');nm.textContent=h.name;
-    const sub=document.createElement('div');sub.className='sub';sub.textContent=(c===1?'day':'days')+' in a row · best '+best(h.dates);nm.appendChild(sub);
-    el.querySelector('.check').onclick=()=>{const t=ago(0);h.dates=today?h.dates.filter(x=>x!==t):[...h.dates,t];save();render()};
-    el.querySelector('.del').onclick=()=>{if(confirm('Delete "'+h.name+'" and its history?')){habits.splice(i,1);save();render()}};
-    L.appendChild(el);
+    const set=new Set(h.dates),today=set.has(ago(0));
+    const b=document.createElement('button');
+    b.className='row';b.setAttribute('aria-pressed',today);
+    const nm=document.createElement('span');nm.className='name';nm.textContent=h.name;
+    const bg=document.createElement('span');bg.className='badge';bg.textContent=current(set);
+    bg.setAttribute('aria-label',current(set)+' day streak');
+    b.append(nm,bg);
+    let timer=null,held=false;
+    const stop=()=>{clearTimeout(timer)};
+    b.addEventListener('pointerdown',()=>{held=false;timer=setTimeout(()=>{held=true;if(confirm('Delete "'+h.name+'" and its history?')){habits.splice(i,1);save();render()}},600)});
+    ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,stop));
+    b.addEventListener('contextmenu',e=>e.preventDefault());
+    b.addEventListener('click',()=>{if(held)return;const t=ago(0);h.dates=today?h.dates.filter(x=>x!==t):[...h.dates,t];save();render()});
+    L.appendChild(b);
   });
 }
-document.getElementById('f').onsubmit=e=>{e.preventDefault();const v=document.getElementById('n').value.trim();if(!v)return;habits.push({name:v,dates:[]});document.getElementById('n').value='';save();render()};
+
+document.getElementById('f').onsubmit=e=>{
+  e.preventDefault();
+  const inp=document.getElementById('n'),v=inp.value.trim();
+  if(!v)return;
+  habits.push({name:v,dates:[]});inp.value='';save();render();
+};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+setInterval(greet,60000);
 render();
 </script>
 </body>
